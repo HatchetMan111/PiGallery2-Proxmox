@@ -1,0 +1,37 @@
+[Unit]
+Description=PiGallery2 - self-hosted photo gallery
+Documentation=https://bpatrik.github.io/pigallery2/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pigallery2
+Group=pigallery2
+WorkingDirectory=/opt/pigallery2
+Environment=NODE_ENV=production
+# Nur Defaults: Werte aus /var/lib/pigallery2/config/config.json (Settings-UI) gewinnen.
+Environment=default-Server-port=8080
+Environment=default-Server-host=0.0.0.0
+Environment=default-Database-dbFolder=/var/lib/pigallery2/db
+Environment=default-Media-folder=/var/lib/pigallery2/images
+Environment=default-Media-tempFolder=/var/lib/pigallery2/tmp
+Environment=default-Extensions-folder=/var/lib/pigallery2/extensions
+ExecStart=/usr/local/bin/node --expose-gc /opt/pigallery2/src/backend/index.js --config-path=/var/lib/pigallery2/config/config.json --config-save-if-not-exist
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+
+# Hardening: App liest nur aus /opt/pigallery2, schreibt nur in /var/lib/pigallery2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pigallery2
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
