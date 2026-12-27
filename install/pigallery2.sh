@@ -632,6 +632,9 @@ create_container() {
     --rootfs "${STORAGE}:${DISK}"
     --net0 "$net"
     --unprivileged "$UNPRIV"
+    # keyctl=1 braucht systemd-journald in Debian 13 (sonst Exit 243/CREDENTIALS,
+    # journalctl leer); nesting=1 ist Standard für App-Container.
+    --features "nesting=1,keyctl=1"
     --onboot 1
     --start 1
     --description "PiGallery2 - self-hosted photo gallery (${REPO_URL})"

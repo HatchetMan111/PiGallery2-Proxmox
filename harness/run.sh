@@ -741,6 +741,7 @@ assert_out "raw.githubusercontent.com/HatchetMan111/PiGallery2-Proxmox/main/inst
 assert_fcontains "$HS/ct_200.create" "--hostname pigallery2"
 assert_fcontains "$HS/ct_200.create" "--unprivileged 1"
 assert_fcontains "$HS/ct_200.create" "--onboot 1"
+assert_fcontains "$HS/ct_200.create" "--features nesting=1,keyctl=1"
 assert_fcontains "$HS/ct_200.create" "--rootfs local:8"
 assert_fcontains "$HS/ct_200.create" "debian-13-standard_13.6-1_amd64.tar.zst"
 assert_no_fcontains "$HS/ct_200.create" "arm64"
