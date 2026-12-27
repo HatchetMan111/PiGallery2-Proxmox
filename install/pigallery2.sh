@@ -328,6 +328,19 @@ container_running() {
   [[ "$st" == *running* ]]
 }
 
+stop_container() {
+  container_running || return 0
+  # `pct stop` kennt in PVE 9 kein --timeout (Shutdown-Timeout nur bei pct shutdown)
+  pct stop "$CTID" >/dev/null 2>&1 || true
+  local i
+  for (( i = 1; i <= 30; i++ )); do
+    container_running || return 0
+    sleep 1
+  done
+  msg_warn "Container ${CTID} stoppt nicht innerhalb von 30 s."
+  return 1
+}
+
 find_ct_id_by_hostname() {
   local id cfg
   id=$(pct list 2>/dev/null | LC_ALL=C awk -v h="$CT_NAME" 'NR>1 && $NF==h {print $1; exit}' || true)
@@ -697,7 +710,7 @@ apt_install() {
   local attempt rc=1
   for attempt in 1 2 3 4 5; do
     if apt-get update -qq -o Acquire::Retries=3 \
-      && apt-get install -y -qq -o Dpkg::Options::=--force-confold "${pkgs[@]}"; then
+      && apt-get install -y -qq --no-install-recommends -o Dpkg::Options::=--force-confold "${pkgs[@]}"; then
       rc=0
       break
     fi
@@ -1142,9 +1155,7 @@ do_install() {
     msg_warn "Container ${CTID} (${CT_NAME}) existiert bereits."
     if (( FORCE )); then
       msg_warn "--force: Container ${CTID} wird gelöscht und neu angelegt."
-      if container_running; then
-        pct stop "$CTID" --timeout 60 || true
-      fi
+      stop_container || true
       pct destroy "$CTID" --purge
     else
       if ask_yes_no "Update von PiGallery2 in ${CTID} durchführen (Daten bleiben erhalten)?" y; then
@@ -1270,9 +1281,7 @@ do_uninstall() {
       exit 0
     fi
   fi
-  if container_running; then
-    pct stop "$CTID" --timeout 60 || true
-  fi
+  stop_container || true
   pct destroy "$CTID" --purge
   msg_ok "Container ${CTID} (${APP_NAME}) entfernt."
 }

@@ -704,6 +704,8 @@ if command -v shellcheck >/dev/null 2>&1; then
 fi
 sed -n "/^  cat > \"\$UNIT_FILE\" <<'UNITEOF'\$/,/^UNITEOF\$/p" "$SCRIPT" | sed '1d;$d' > "$CUR_DIR/unit-embedded.service"
 if diff -q "$CUR_DIR/unit-embedded.service" "$UNIT_SRC" >/dev/null 2>&1; then pass "eingebettete Unit == deploy/pigallery2.service"; else fail "Unit nicht synchron zu deploy/pigallery2.service"; fi
+if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q -- 'pct stop.*--timeout'; then fail "pct stop mit --timeout (PVE 9 kennt das nicht)"; else pass "kein pct stop --timeout"; fi
+if grep -q -- '--no-install-recommends' "$SCRIPT"; then pass "apt mit --no-install-recommends"; else fail "apt ohne --no-install-recommends (ffmpeg zieht 200+ Pakete)"; fi
 
 # ── --help ──────────────────────────────────────────────────────────────────
 t "--help"
