@@ -548,10 +548,10 @@ for a in "$@"; do
 done
 if [[ -n "$dest" ]]; then
   mkdir -p "$dest/bin"
-  for b in node npm npx; do
-    printf '#!/bin/sh\nexit 0\n' > "$dest/bin/$b"
-    chmod +x "$dest/bin/$b"
-  done
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$MK/mock-node" > "$dest/bin/node"
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$MK/mock-npm"  > "$dest/bin/npm"
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$MK/mock-npm"  > "$dest/bin/npx"
+  chmod +x "$dest/bin/node" "$dest/bin/npm" "$dest/bin/npx"
   ln -sf "$MK/mock-node" "$MK/bin-inner/node"
   ln -sf "$MK/mock-npm"  "$MK/bin-inner/npm"
   ln -sf "$MK/mock-npm"  "$MK/bin-inner/npx"

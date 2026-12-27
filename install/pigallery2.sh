@@ -664,6 +664,12 @@ write_inner_script() {
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
 export LC_ALL=C.UTF-8
+# `pct exec` liefert einen minimalen PATH (/sbin:/bin:/usr/sbin:/usr/bin) –
+# ohne /usr/local/bin wären node/npm nach der Installation nicht auffindbar.
+case ":$PATH:" in
+  *:/usr/local/bin:*) ;;
+  *) export PATH="/usr/local/bin:$PATH" ;;
+esac
 trap 'echo "✘ Setup-Fehler: Exit $? in Zeile $LINENO: $BASH_COMMAND" >&2' ERR
 
 APP_USER="pigallery2"
@@ -775,6 +781,7 @@ ensure_node() {
     rm -rf "$tmp"; die "Node-Tarball konnte nicht entpackt werden (xz-utils?)"
   fi
   rm -rf "$tmp"
+  chown -R root:root "$NODE_DIR"
   ln -sf "${NODE_DIR}/bin/node" /usr/local/bin/node
   ln -sf "${NODE_DIR}/bin/npm"  /usr/local/bin/npm
   ln -sf "${NODE_DIR}/bin/npx"  /usr/local/bin/npx
