@@ -920,13 +920,10 @@ User=pigallery2
 Group=pigallery2
 WorkingDirectory=/opt/pigallery2
 Environment=NODE_ENV=production
-# Nur Defaults: Werte aus /var/lib/pigallery2/config/config.json (Settings-UI) gewinnen.
-Environment=default-Server-port=8080
-Environment=default-Server-host=0.0.0.0
-Environment=default-Database-dbFolder=/var/lib/pigallery2/db
-Environment=default-Media-folder=/var/lib/pigallery2/images
-Environment=default-Media-tempFolder=/var/lib/pigallery2/tmp
-Environment=default-Extensions-folder=/var/lib/pigallery2/extensions
+# Port/Pfade stehen in /var/lib/pigallery2/config/config.json (vom Installer
+# angelegt, danach Settings-UI). Hinweis: PiGallery2-default-*-Env-Variablen
+# (z. B. default-Media-folder) sind in systemd-Environment= wegen der
+# Bindestriche unzulässig und werden dort verworfen.
 ExecStart=/usr/local/bin/node --expose-gc /opt/pigallery2/src/backend/index.js --config-path=/var/lib/pigallery2/config/config.json --config-save-if-not-exist
 Restart=always
 RestartSec=3
@@ -947,13 +944,8 @@ LimitNOFILE=65536
 WantedBy=multi-user.target
 UNITEOF
 
-  if [[ "$PORT" != "8080" ]]; then
-    install -d -m 0755 "/etc/systemd/system/${SERVICE_NAME}.service.d"
-    cat > "/etc/systemd/system/${SERVICE_NAME}.service.d/10-port.conf" <<DROPIN
-[Service]
-Environment=default-Server-port=${PORT}
-DROPIN
-  fi
+  # Altes Port-Drop-in aus früheren Versionen entfernen (Port steht in config.json)
+  rm -rf "/etc/systemd/system/${SERVICE_NAME}.service.d"
 
   systemctl daemon-reload
   systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || true

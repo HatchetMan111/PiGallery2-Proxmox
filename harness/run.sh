@@ -706,6 +706,7 @@ sed -n "/^  cat > \"\$UNIT_FILE\" <<'UNITEOF'\$/,/^UNITEOF\$/p" "$SCRIPT" | sed 
 if diff -q "$CUR_DIR/unit-embedded.service" "$UNIT_SRC" >/dev/null 2>&1; then pass "eingebettete Unit == deploy/pigallery2.service"; else fail "Unit nicht synchron zu deploy/pigallery2.service"; fi
 if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q -- 'pct stop.*--timeout'; then fail "pct stop mit --timeout (PVE 9 kennt das nicht)"; else pass "kein pct stop --timeout"; fi
 if grep -q -- '--no-install-recommends' "$SCRIPT"; then pass "apt mit --no-install-recommends"; else fail "apt ohne --no-install-recommends (ffmpeg zieht 200+ Pakete)"; fi
+if grep -v '^[[:space:]]*#' "$UNIT_SRC" | grep -q '^Environment=default-'; then fail "Unit enthält ungültige systemd-Env-Namen mit Bindestrich"; else pass "Unit ohne ungültige default-*-Environment-Namen"; fi
 
 # ── --help ──────────────────────────────────────────────────────────────────
 t "--help"
@@ -875,8 +876,7 @@ ec=$(run_installer_env CTID=200 ADMIN_PASSWORD=TestPass1234 --non-interactive --
 assert_exit 0 "$ec"
 assert_out "http://10.120.5.42:9090"
 assert_fcontains "$MK/var/lib/pigallery2/config/config.json" '"port": 9090'
-assert_file "$MK/etc/systemd/system/pigallery2.service.d/10-port.conf"
-assert_fcontains "$MK/etc/systemd/system/pigallery2.service.d/10-port.conf" "default-Server-port=9090"
+assert_no_file "$MK/etc/systemd/system/pigallery2.service.d/10-port.conf"
 assert_calls 1 "http://10.120.5.42:9090/heartbeat"
 
 # ── Statische IP ────────────────────────────────────────────────────────────
