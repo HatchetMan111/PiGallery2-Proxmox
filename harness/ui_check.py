@@ -219,6 +219,33 @@ def layout_metrics(page) -> dict:
     )
 
 
+def wait_for_folders(page, timeout_ms: int = 15000) -> list[str]:
+    """Wartet, bis die Galerie-Seite Ordner-Links gerendert hat (Angular-API-Latenz)."""
+    try:
+        page.wait_for_function(
+            """() => [...document.querySelectorAll('a[href^="/gallery/"]')]
+                     .some(a => { const h = a.getAttribute('href');
+                                  return h && h !== '/gallery' && h !== '/gallery/'; })""",
+            timeout=timeout_ms,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    return page.eval_on_selector_all(
+        'a[href^="/gallery/"]',
+        "els => [...new Set(els.map(e => e.getAttribute('href')))].filter(h => h && h !== '/gallery' && h !== '/gallery/')",
+    )
+
+
+def wait_for_images(page, timeout_ms: int = 15000) -> None:
+    try:
+        page.wait_for_function(
+            """() => [...document.images].filter(i => i.offsetParent !== null && i.naturalWidth > 0).length > 0""",
+            timeout=timeout_ms,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def check_login_metrics(qa: QA, page, base: str) -> None:
     page.goto(base + "/login", wait_until="networkidle")
     m = page.evaluate(
@@ -245,17 +272,14 @@ def check_flow(qa: QA, page, base: str, screens_dir: str) -> None:
     qa.check("/gallery" in page.url or page.url.rstrip("/") == base, "Login führt zur Galerie", page.url)
     body = page.inner_text("body")
     qa.check("PiGallery 2" in body, "Titel PiGallery 2 sichtbar")
-    page.wait_for_timeout(800)
-    folders = page.eval_on_selector_all(
-        'a[href^="/gallery/"]',
-        "els => [...new Set(els.map(e => e.getAttribute('href')))].filter(h => h && h !== '/gallery' && h !== '/gallery/')",
-    )
+    folders = wait_for_folders(page)
     if folders:
         qa.check(True, f"Galerie zeigt {len(folders)} Ordner", ", ".join(folders[:5]))
         folder_href = folders[0]
         page.click(f'a[href="{folder_href}"]')
         page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(1800)
+        page.wait_for_timeout(1200)
+        wait_for_images(page)
         imgs = page.eval_on_selector_all(
             "img",
             "els => els.filter(e => e.offsetParent !== null).map(e => ({ src: e.src, w: e.naturalWidth, h: e.naturalHeight }))",
@@ -354,13 +378,11 @@ def main() -> int:
             if m_gallery["innerWidth"] > width + 1:
                 qa.info(f"{width}px Galerie: Layout-Viewport weitet sich auf {m_gallery['innerWidth']}px "
                         f"(Upstream-Navbar-Mindestbreite) – kein Scrollen, aber leichte Skalierung")
-            folders = page.eval_on_selector_all(
-                'a[href^="/gallery/"]',
-                "els => [...new Set(els.map(e => e.getAttribute('href')))].filter(h => h && h !== '/gallery' && h !== '/gallery/')",
-            )
+            folders = wait_for_folders(page)
             if folders:
                 page.goto(base + folders[0], wait_until="networkidle")
                 page.wait_for_timeout(1200)
+                wait_for_images(page)
                 m_folder = layout_metrics(page)
                 qa.check(m_folder["scrollWidth"] <= m_folder["innerWidth"], f"{width}px Ordner: kein horizontales Scrollen",
                          f"scrollWidth={m_folder['scrollWidth']} innerWidth={m_folder['innerWidth']}")
@@ -383,13 +405,11 @@ def main() -> int:
             qa.check(m_gallery["scrollWidth"] <= m_gallery["innerWidth"], f"{width}px Galerie: kein horizontales Scrollen",
                      f"scrollWidth={m_gallery['scrollWidth']} innerWidth={m_gallery['innerWidth']}")
             qa.check(m_gallery["scrollXAfter"] == 0, f"{width}px Galerie: scrollX bleibt 0", str(m_gallery["scrollXAfter"]))
-            folders = page.eval_on_selector_all(
-                'a[href^="/gallery/"]',
-                "els => [...new Set(els.map(e => e.getAttribute('href')))].filter(h => h && h !== '/gallery' && h !== '/gallery/')",
-            )
+            folders = wait_for_folders(page)
             if folders:
                 page.goto(base + folders[0], wait_until="networkidle")
                 page.wait_for_timeout(1200)
+                wait_for_images(page)
                 m_folder = layout_metrics(page)
                 qa.check(m_folder["scrollWidth"] <= m_folder["innerWidth"], f"{width}px Ordner: kein horizontales Scrollen",
                          f"scrollWidth={m_folder['scrollWidth']} innerWidth={m_folder['innerWidth']}")
