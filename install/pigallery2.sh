@@ -291,12 +291,14 @@ ask() { # <prompt> <default> <zielvariable>
 }
 
 ask_yes_no() { # <prompt> <default: y|n>
-  local prompt=$1 default=${2:-n} answer=""
+  local prompt=$1 default=${2:-n} answer="" hint="[j/N]"
   if (( NON_INTERACTIVE )); then
     [[ "$default" == "y" ]]
     return
   fi
-  read -r -p "${prompt} [j/N]: " answer
+  # Hinweis passend zum Default anzeigen (Enter übernimmt den Default!)
+  [[ "$default" == "y" ]] && hint="[J/n]"
+  read -r -p "${prompt} ${hint}: " answer
   answer=${answer:-$default}
   [[ "$answer" =~ ^[jJyY]$ ]]
 }

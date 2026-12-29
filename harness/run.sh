@@ -674,6 +674,13 @@ run_installer_bash_c() { # Alias: Argumente landen in $0/$1/… (ohne ENV-Zusatz
       bash -c "$(cat "$SCRIPT")" "$@" > "$CUR_DIR/out.log" 2>&1 )
   echo $?
 }
+run_installer_stdin() { # interaktive Abfragen mit vorgegebenen Antworten (Pipe)
+  local input="$1"; shift
+  ( printf '%s\n' "$input" | unshare -rm env -i PATH="$HOSTBIN:/usr/sbin:/usr/bin:/sbin:/bin" \
+      HARNESS_STATE="$HS" HOME=/root TERM=dumb LANG=C.UTF-8 \
+      MOCK_PVESM="${MOCK_PVESM:-host}" bash "$SCRIPT" "$@" > "$CUR_DIR/out.log" 2>&1 )
+  echo $?
+}
 run_installer_env() { # mit Env-Variablen (CTID=... ADMIN_PASSWORD=...)
   local -a envs=()
   while [[ "${1:-}" == *=* ]]; do envs+=("$1"); shift; done
@@ -854,6 +861,20 @@ ec=$(run_bash_c_form ADMIN_PASSWORD=TestPass1234 --id 200 --non-interactive)
 assert_exit 0 "$ec"
 assert_out "PiGallery2 ist bereit!"
 assert_file "$HS/ct_200.create"
+
+# ── Interaktiv (Defaults per Enter, wie ein User am Proxmox-Terminal) ───────
+t "Interaktiv: 8x Enter übernimmt Defaults (ID, CPU, RAM, Disk, unprivileged=j, DHCP, Passwörter leer)"
+reset_state
+ec=$(run_installer_stdin $'\n\n\n\n\n\n\n\n')
+assert_exit 0 "$ec"
+assert_out "PiGallery2 ist bereit!"
+assert_fcontains "$HS/ct_200.create" "--hostname pigallery2"
+assert_fcontains "$HS/ct_200.create" "--cores 2"
+assert_fcontains "$HS/ct_200.create" "--memory 2048"
+assert_fcontains "$HS/ct_200.create" "--unprivileged 1"
+assert_fcontains "$HS/ct_200.create" "--rootfs local:8"
+assert_fcontains "$MK/var/lib/pigallery2/config/config.json" '"password": "'
+assert_fcontains "$MK/root/pigallery2-admin-password.txt" "password="
 
 # ── Eingabe-Validierung ─────────────────────────────────────────────────────
 t "Validierung: Port 80 unzulässig"
