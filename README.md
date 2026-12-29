@@ -32,7 +32,7 @@ Eigene Werte (Beispiele):
 
 ```bash
 bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/PiGallery2-Proxmox/main/install/pigallery2.sh)" \
-  -- --non-interactive --id 129 --storage local-lvm --port 8080 --rootfs 8
+  -- --non-interactive --id 130 --port 8080 --rootfs 8
 ```
 
 ## Was PiGallery2 kann
@@ -172,40 +172,51 @@ bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com
 | --- | --- |
 | `install/pigallery2.sh` | One-Liner-Installer (Host-Script + eingebettetes In-Container-Setup) |
 | `deploy/pigallery2.service` | systemd-Unit (Quelle der Wahrheit; mit dem eingebetteten Unit per Harness abgeglichen) |
-| `harness/run.sh` | Mock-PVE-Harness (181 Checks: Host-CLI, Storage/Template/Arch, ID-Kollision, One-Liner-Formen, Update/Status/Uninstall, Fehlerkette, Inner-Script) |
+| `harness/run.sh` | Mock-PVE-Harness (190 Checks: Host-CLI, Storage/Template/Arch, ID-Kollision, One-Liner-Formen, Update/Status/Uninstall, Fehlerkette, Inner-Script) |
 | `harness/ui_check.py` | Playwright UI-/Responsive-/PWA-QA gegen die laufende Instanz |
 | `docs/preview.png`, `docs/preview-mobile.png` | Vorschaubilder der echten Web-UI |
 
 ## Live-Test-Nachweis
 
-**Getestet am 2026-12-27 auf ProxSmartHome (`10.120.1.11`, Proxmox VE 9.1.1, Kernel 6.17.2-2-pve).**
+**Getestet am 2026-12-29 auf ProxSmartHome (`10.120.1.11`, Proxmox VE 9.1.1, Kernel 6.17.2-2-pve) – frischer Default-Install genau wie im README beschrieben.**
 
 | Punkt | Ergebnis |
 | --- | --- |
-| Getesteter Stand | `6efef8a` (frischer Install per `--force`), `dfaceee` (Update, Reboot, Status, UI-Check – aktueller Installer-Stand) |
-| Installationsbefehl | veröffentlichter One-Liner: `… -- --non-interactive --force --id 129 --storage local-lvm` → **Exit 0**, Zusammenfassung mit URL/Login/CTID |
-| Container | CT **129** `pigallery2`, IP **10.120.1.49:8080** (DHCP), Debian 13 (`debian-13-standard_13.6-1_amd64`), `unprivileged: 1`, `features: nesting=1,keyctl=1`, `onboot: 1`, `rootfs: local-lvm:vm-129-disk-0,size=8G`, 2 vCPU / 2048 MB RAM |
-| Storage | explizit `local-lvm` gewählt (Auto-Regel griff korrekt nicht: Thin-Pool 87 % belegt, `local` 89 % belegt → ohne `--storage` hätte der Installer vor dem Anlegen abgebrochen) |
+| Getesteter Stand | `6d9ab3c` (Installer-Script; README-Commit danach), GitHub `HatchetMan111/PiGallery2-Proxmox` |
+| Installationsbefehl | README-Einzeiler **ohne Flags** (interaktiv am Terminal), alle 8 Abfragen mit Enter = Defaults: vorgeschlagene CT-ID **112**, 2 vCPU, 2048 MB RAM, 8 GB Disk, unprivileged ja, DHCP, Root-/Admin-Passwort leer = generiert → **Exit 0** |
+| Container | CT **112** `pigallery2`, IP **10.120.1.209:8080** (DHCP), Debian 13 (`debian-13-standard_13.6-1_amd64`), `unprivileged: 1`, `features: nesting=1,keyctl=1`, `onboot: 1`, `rootfs: local:112/vm-112-disk-0.raw,size=8G` |
+| Storage | Auto-Wahl griff korrekt: Thin-Pool ohne 25-%-Reserve (84,7 % belegt), `local` mit 34,8 GB frei → **Fallback `local` (dir)**, ganz ohne `--storage` |
 | Laufzeit | Node **v26.15.1** (SHA256-geprüft von nodejs.org), npm 11.21.3, PiGallery2 **4.0.0**, 222 npm-Pakete (`npm ci --omit=dev`) |
-| Service | `pigallery2.service` `active`/`enabled`, `systemd-journald` `active`, `journalctl -u pigallery2` zeigt Start + „Listening on port 8080“, `GET /heartbeat` → **200**, `GET /` → **200** |
-| Reboot-Test | `pct reboot 129` → Service wieder `active`, journald `active`, IP unverändert `10.120.1.49`, `/heartbeat` **200**, `/` **200**, `onboot: 1` |
-| Update-Test | `… -- --update --non-interactive --id 129` → **Exit 0**; `config.json`-SHA256 vorher/nachher identisch (`f9c79efd…`), Bilder-Hash identisch (`8de4b892…`, 10 JPGs), Unit-Hash `96369bbe…` → `859a7170…` (ungültige `default-*`-Environment-Zeilen entfernt), Service + HTTP danach grün, Admin-Passwort erhalten |
-| Status-Test | `… -- --status --id 129` → **Exit 0** (running, Service active, IP 10.120.1.49, Version 4.0.0, HTTP 200) |
+| Service | `pigallery2.service` `active`/`enabled`, `systemd-journald` `active`, `journalctl -u pigallery2` zeigt Start, „Saving enforced user: admin“ und „Listening on port 8080“; `GET /heartbeat` → **200**, `GET /` → **200** |
+| Reboot-Test | `pct reboot 112` → Service `active`, journald `active`, IP unverändert `10.120.1.209`, `/heartbeat` **200**, `/` **200**, `onboot: 1` |
+| Update-Test | `… -- --update --non-interactive` **ohne `--id`** (automatische CT-Suche per Hostname) → **Exit 0**; `config.json`-SHA256 vorher/nachher identisch (`a627bc…`), Bilder-Hash identisch (`8de4b892…`, 10 JPGs), Admin-Passwort erhalten, Service + HTTP grün |
+| Status-Test | `… -- --status --non-interactive` (ohne `--id`) → **Exit 0**: CT 112 automatisch gefunden, running, Service active, IP 10.120.1.209, Version 4.0.0, HTTP 200 |
 | UI-Check (Playwright) | **112/112 Prüfungen grün**: Login-Seite, Login → Galerie, 4 Ordner, Ordneransicht mit geladenen Thumbnails (4/4), Lightbox, keine unerwarteten Browser-/Konsolenfehler; Mobile 320/360/375/390/414/430 px + Tablet/Desktop 768/1024/1280/1440/1920 px ohne horizontales Scrollen |
 | PWA-Check | `/manifest.json` 200 (name, display standalone, start_url/scope, theme/background, Icons SVG any+maskable + PNG 192×192/512×512), `/icon_180.png` 180×180, alle Icon-URLs 200; `viewport-fit=cover`, `theme-color`, `apple-touch-icon`, `apple-mobile-web-app-*` vorhanden |
 | Offline/Service Worker | über `localhost`-Tunnel (Secure Context): `navigator.serviceWorker.getRegistrations()` = **0**; Offline-Reload → Browser-Fehlerseite (`net::ERR_INTERNET_DISCONNECTED`) – PiGallery2 v4 ist **online-only** (kein Service Worker im Upstream) |
 | Hinweise (Upstream) | `manifest.json` ohne `short_name`; bei 320/360 px weitet die Navbar den Layout-Viewport auf 347/366 px (kein Scrollen, leichte Skalierung) |
-| Demo-Daten | 10 generierte Demo-JPGs in 4 Ordnern nur in der Live-Test-Instanz CT 129 (für die Vorschaubilder), nicht Teil des Installers |
-| Vorschaubilder | `docs/preview.png` (1440×900, 323 KB) und `docs/preview-mobile.png` (390×844, 113 KB), aufgenommen von der echten Live-UI unter `http://10.120.1.49:8080` |
-| Harness | `bash harness/run.sh` → **181/181 grün** (Host- und Inner-Script gegen gemocktes PVE; `bash -n` + `shellcheck -S warning` sauber) |
+| Demo-Daten | 10 generierte Demo-JPGs in 4 Ordnern nur in der Live-Test-Instanz CT 112 (Indexing-Job per API gestartet → `recursiveMediaCount` 10), nicht Teil des Installers. Der frühere Test-CT 129 wurde für diesen frischen Default-Test entfernt/ersetzt. |
+| Vorschaubilder | `docs/preview.png` (1440×900, 323 KB) und `docs/preview-mobile.png` (390×844, 113 KB), aufgenommen von der echten Live-UI unter `http://10.120.1.209:8080` |
+| Harness | `bash harness/run.sh` → **190/190 grün** (Host- und Inner-Script gegen gemocktes PVE, inkl. interaktivem 8×-Enter-Default-Test; `bash -n` + `shellcheck -S warning` sauber) |
 
-Live-Test-Logauszug (Installation, gekürzt):
+Live-Test-Logauszug (frischer interaktiver Default-Install, gekürzt):
 
 ```
+[INFO] Nächste freie CT-ID: 112
+Container-ID [112]:
+CPU-Kerne [2]:
+RAM in MB [2048]:
+Disk in GB [8]:
+Unprivileged Container (empfohlen)? [J/n]:
+Statische IP (CIDR, leer = DHCP):
+Root-Passwort für den Container (leer = generieren):
+Admin-Passwort für PiGallery2 (leer = generieren):
+[INFO] Storage automatisch gewählt: local (34.8 GB frei)
+[INFO] Hinweis: Thin-Pool hatte nicht genug Platz/Reserve – daher local.
 [ OK ] Template: local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst
-[INFO] Erstelle Container 129 (pigallery2): 2 vCPU, 2048 MB RAM, 8 GB Disk, local-lvm
-[ OK ] Container 129 läuft (Status: running)
-[ OK ] Container-IP: 10.120.1.49
+[INFO] Erstelle Container 112 (pigallery2): 2 vCPU, 2048 MB RAM, 8 GB Disk, local
+[ OK ] Container 112 läuft (Status: running)
+[ OK ] Container-IP: 10.120.1.209
 [ OK ] DNS im Container funktioniert (3x bestätigt)
 [INFO] PiGallery2-Upstream-Version: 4.0.0
   [pigallery2] Installiere Node v26.15.1 (x64) von nodejs.org
@@ -216,14 +227,14 @@ Live-Test-Logauszug (Installation, gekürzt):
   [pigallery2] Admin-Login 'admin' verifiziert (HTTP 200)
   [pigallery2] Fertig: PiGallery2 4.0.0 läuft auf Port 8080
 [ OK ] Service pigallery2 ist aktiv
-[ OK ] HTTP-Check vom Host: http://10.120.1.49:8080/heartbeat -> 200
-[ OK ] Web-UI erreichbar (HTTP 200 auf http://10.120.1.49:8080/)
+[ OK ] HTTP-Check vom Host: http://10.120.1.209:8080/heartbeat -> 200
+[ OK ] Web-UI erreichbar (HTTP 200 auf http://10.120.1.209:8080/)
 [ OK ] PiGallery2 ist bereit!
 ```
 
-Hinweis: Der frische Install dauerte auf dem ausgelasteten Testhost einige Minuten – der apt-Schritt für `ffmpeg` (viele harte Debian-Abhängigkeiten) dominiert; `npm ci` selbst brauchte nur ~10–13 s. Updates sind deutlich schneller (kein Neu-Download von Node, apt nur Abgleich).
+Hinweis: Der frische Install dauerte auf dem Testhost einige Minuten – der apt-Schritt für `ffmpeg` (viele harte Debian-Abhängigkeiten) dominiert; `npm ci` selbst braucht nur ~10–13 s. Updates sind deutlich schneller (kein Neu-Download von Node, apt nur Abgleich).
 
-Live-CT 129 (Testinstanz, bleibt als Live-Instanz auf ProxSmartHome): `http://10.120.1.49:8080`, Admin-Benutzer `admin`, Passwort in `/root/pigallery2-admin-password.txt` im CT (`pct exec 129 -- cat /root/pigallery2-admin-password.txt`).
+Live-CT 112 (Testinstanz auf ProxSmartHome): `http://10.120.1.209:8080`, Admin-Benutzer `admin`, Passwort in `/root/pigallery2-admin-password.txt` im CT (`pct exec 112 -- cat /root/pigallery2-admin-password.txt`).
 
 ## Lizenz
 
